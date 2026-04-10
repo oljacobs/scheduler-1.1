@@ -21,7 +21,7 @@ async function apiFetch(path, method = 'GET', body = null) {
 
 const API = {
   // Auth
-  login: (name, pin) => apiFetch('/api/auth/login', 'POST', { name, pin }),
+  login: (name, pin, siteCode = '') => apiFetch('/api/auth/login', 'POST', { name, pin, site_code: siteCode }),
 
   // Employees
   getEmployees: (active = true) => apiFetch(`/api/employees?active=${active ? 1 : 0}`),
