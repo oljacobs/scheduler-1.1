@@ -75,6 +75,7 @@ function showSuccess(msg) { showToast(msg, 'success'); }
 // ── Login ──────────────────────────────────
 
 let selectedEmployee = null;
+let siteCodeRequired = false;
 
 async function initLogin() {
   // Load department name
@@ -82,6 +83,17 @@ async function initLogin() {
     const cfg = await API.getConfig();
     document.getElementById('dept-name-display').textContent = cfg.department_name || 'Fire Department';
   } catch (e) {}
+
+  // Probe whether a site code is required by attempting a dummy login
+  try {
+    await API.login('__probe__', '', '');
+  } catch (e) {
+    siteCodeRequired = (e.message === 'Invalid site code');
+  }
+
+  // Show/hide the site code step indicator
+  const scStep = document.getElementById('login-step-sc');
+  if (scStep) scStep.style.display = siteCodeRequired ? 'block' : 'none';
 
   // Load employees for name picker
   try {
@@ -124,38 +136,85 @@ function renderNameList(employees) {
 function selectEmployee(id, name, shift, rank) {
   selectedEmployee = { id, name, shift, rank };
   document.getElementById('selected-name-text').textContent = name;
+  document.getElementById('selected-name-text-sc').textContent = name;
   document.getElementById('login-step-1').style.display = 'none';
-  document.getElementById('login-step-2').style.display = 'block';
-  document.getElementById('login-pin').focus();
+  if (siteCodeRequired) {
+    document.getElementById('login-step-sc').style.display = 'block';
+    document.getElementById('login-site-code').value = '';
+    document.getElementById('login-sc-error').style.display = 'none';
+    document.getElementById('login-site-code').focus();
+  } else {
+    document.getElementById('login-step-2').style.display = 'block';
+    document.getElementById('login-pin').focus();
+  }
 }
 
 function loginBack() {
   selectedEmployee = null;
   document.getElementById('login-step-1').style.display = 'block';
+  document.getElementById('login-step-sc').style.display = 'none';
   document.getElementById('login-step-2').style.display = 'none';
+  document.getElementById('login-site-code').value = '';
+  document.getElementById('login-sc-error').style.display = 'none';
   document.getElementById('login-pin').value = '';
   document.getElementById('login-error').style.display = 'none';
+}
+
+function siteCodeNext() {
+  const code = document.getElementById('login-site-code').value.trim();
+  const errEl = document.getElementById('login-sc-error');
+  if (!code) {
+    errEl.textContent = 'Please enter the site code';
+    errEl.style.display = 'block';
+    return;
+  }
+  // Store for use in doLogin; we'll validate server-side
+  errEl.style.display = 'none';
+  document.getElementById('login-step-sc').style.display = 'none';
+  document.getElementById('login-step-2').style.display = 'block';
+  document.getElementById('login-pin').focus();
+}
+
+function siteCodeBack() {
+  document.getElementById('login-step-sc').style.display = 'none';
+  document.getElementById('login-step-1').style.display = 'block';
+  selectedEmployee = null;
 }
 
 async function doLogin() {
   if (!selectedEmployee) return;
   const pin = document.getElementById('login-pin').value;
+  const siteCode = siteCodeRequired
+    ? (document.getElementById('login-site-code').value.trim())
+    : '';
   const errEl = document.getElementById('login-error');
   errEl.style.display = 'none';
 
   try {
-    const user = await API.login(selectedEmployee.name, pin);
+    const user = await API.login(selectedEmployee.name, pin, siteCode);
     App.user = user;
     showApp();
   } catch (e) {
     errEl.textContent = e.message || 'Login failed';
     errEl.style.display = 'block';
+    // If the site code was rejected, send the user back to the site code step
+    if (e.message === 'Invalid site code' && siteCodeRequired) {
+      document.getElementById('login-step-2').style.display = 'none';
+      document.getElementById('login-step-sc').style.display = 'block';
+      document.getElementById('login-sc-error').textContent = 'Invalid site code';
+      document.getElementById('login-sc-error').style.display = 'block';
+      errEl.style.display = 'none';
+    }
   }
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && document.getElementById('login-step-2').style.display !== 'none') {
-    doLogin();
+  if (e.key === 'Enter') {
+    if (document.getElementById('login-step-sc').style.display !== 'none') {
+      siteCodeNext();
+    } else if (document.getElementById('login-step-2').style.display !== 'none') {
+      doLogin();
+    }
   }
 });
 
@@ -165,7 +224,9 @@ function logout() {
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-step-1').style.display = 'block';
+  document.getElementById('login-step-sc').style.display = 'none';
   document.getElementById('login-step-2').style.display = 'none';
+  document.getElementById('login-site-code').value = '';
   document.getElementById('login-search').value = '';
   selectedEmployee = null;
   initLogin();

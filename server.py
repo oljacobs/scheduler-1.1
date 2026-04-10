@@ -71,9 +71,15 @@ def qval(query, key, default=None):
 # ── Auth ──────────────────────────────────────
 
 def handle_auth_login(handler, match, body):
-    """POST /api/auth/login  { name_or_id, pin }"""
+    """POST /api/auth/login  { name_or_id, pin, site_code }"""
     name = body.get('name', '').strip()
     pin = body.get('pin', '').strip()
+
+    # Validate site code if one is configured
+    if SITE_CODE:
+        provided_code = body.get('site_code', '').strip()
+        if provided_code != SITE_CODE:
+            return error_response(handler, 'Invalid site code', 401)
 
     conn = db.get_db()
 
