@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fire Department Scheduler</title>
+
+<!-- Bootstrap 5 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<!-- FullCalendar -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css">
+
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+<!-- ══════════════ LOGIN SCREEN ══════════════ -->
+<div id="login-screen">
+  <div class="login-bg">
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="fire-icon">🔥</div>
+        <h1 id="dept-name-display">Fire Department</h1>
+        <p class="subtitle">Scheduler</p>
+      </div>
+
+      <div id="login-step-1">
+        <label class="form-label fw-semibold">Select Your Name</label>
+        <input type="text" id="login-search" class="form-control form-control-lg mb-2"
+               placeholder="Type to search..." autocomplete="off">
+        <div id="login-name-list" class="name-list"></div>
+        <p class="text-muted small mt-2 text-center">Can't find your name? Contact your supervisor.</p>
+      </div>
+
+      <div id="login-step-2" style="display:none">
+        <div class="selected-name-display mb-3">
+          <span id="selected-name-text"></span>
+          <button class="btn btn-sm btn-link" onclick="loginBack()">Change</button>
+        </div>
+        <label class="form-label fw-semibold">Supervisor PIN <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="password" id="login-pin" class="form-control form-control-lg mb-3"
+               placeholder="Enter PIN for elevated access" maxlength="8">
+        <button class="btn btn-primary btn-lg w-100" onclick="doLogin()">
+          <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+        </button>
+        <p class="text-muted small mt-3 text-center">Leave PIN blank to sign in as employee</p>
+      </div>
+
+      <div id="login-error" class="alert alert-danger mt-3" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN APP ══════════════════ -->
+<div id="app" style="display:none">
+
+  <!-- Sidebar -->
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <span class="fire-icon-sm">🔥</span>
+      <span id="sidebar-dept-name" class="dept-name"></span>
+    </div>
+
+    <ul class="sidebar-nav">
+      <li><a href="#" class="nav-link active" data-page="calendar" onclick="navigate('calendar')">
+        <i class="bi bi-calendar3"></i> Schedule
+      </a></li>
+      <li><a href="#" class="nav-link" data-page="roster" onclick="navigate('roster')">
+        <i class="bi bi-people-fill"></i> Daily Roster
+      </a></li>
+      <li><a href="#" class="nav-link" data-page="trades" onclick="navigate('trades')">
+        <i class="bi bi-arrow-left-right"></i> Shift Trades
+      </a></li>
+      <li><a href="#" class="nav-link" data-page="overtime" onclick="navigate('overtime')">
+        <i class="bi bi-clock-fill"></i> Overtime
+      </a></li>
+      <li><a href="#" class="nav-link" data-page="events" onclick="navigate('events')">
+        <i class="bi bi-calendar-event-fill"></i> Events
+      </a></li>
+      <li id="nav-admin" style="display:none">
+        <a href="#" class="nav-link" data-page="admin" onclick="navigate('admin')">
+          <i class="bi bi-gear-fill"></i> Admin
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-badge" id="user-badge">?</div>
+        <div>
+          <div class="user-name" id="sidebar-user-name"></div>
+          <div class="user-role" id="sidebar-user-role"></div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary w-100 mt-2" onclick="logout()">
+        <i class="bi bi-box-arrow-left"></i> Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile top bar -->
+  <div id="topbar">
+    <button class="btn btn-sm btn-link" onclick="toggleSidebar()">
+      <i class="bi bi-list fs-4"></i>
+    </button>
+    <span class="topbar-title">🔥 Scheduler</span>
+    <div class="notif-btn" onclick="navigate('notifications')">
+      <i class="bi bi-bell"></i>
+      <span id="notif-badge" class="badge bg-danger" style="display:none">0</span>
+    </div>
+  </div>
+
+  <!-- Main content area -->
+  <main id="main-content">
+
+    <!-- Notification bell (desktop) -->
+    <div class="notif-fab" onclick="navigate('notifications')">
+      <i class="bi bi-bell-fill"></i>
+      <span id="notif-badge-desk" class="badge bg-danger" style="display:none">0</span>
+    </div>
+
+    <!-- ── PAGES ── -->
+    <div id="page-calendar" class="page">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Schedule</h2>
+          <div class="view-toggle">
+            <button class="btn btn-sm active" id="btn-month" onclick="setCalView('month')">Month</button>
+            <button class="btn btn-sm" id="btn-week" onclick="setCalView('week')">Week</button>
+            <button class="btn btn-sm" id="btn-day" onclick="setCalView('day')">Day</button>
+          </div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-outline-secondary btn-sm" onclick="calNav(-1)">
+            <i class="bi bi-chevron-left"></i>
+          </button>
+          <span id="cal-title" class="cal-nav-title">Loading...</span>
+          <button class="btn btn-outline-secondary btn-sm" onclick="calNav(1)">
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="calToday()">Today</button>
+        </div>
+      </div>
+      <div id="calendar-container"></div>
+    </div>
+
+    <div id="page-roster" class="page" style="display:none">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Daily Roster</h2>
+          <div id="roster-shift-badge" class="shift-badge"></div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-outline-secondary btn-sm" onclick="rosterNav(-1)">
+            <i class="bi bi-chevron-left"></i>
+          </button>
+          <input type="date" id="roster-date-picker" class="form-control form-control-sm" onchange="loadRoster()">
+          <button class="btn btn-outline-secondary btn-sm" onclick="rosterNav(1)">
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <button class="btn btn-outline-primary btn-sm" onclick="printRoster()">
+            <i class="bi bi-printer"></i> Print
+          </button>
+          <button class="btn btn-success btn-sm" id="btn-add-event" onclick="openEventModal()">
+            <i class="bi bi-plus-lg"></i> Add Event
+          </button>
+        </div>
+      </div>
+      <div id="roster-container"></div>
+    </div>
+
+    <div id="page-trades" class="page" style="display:none">
+      <div class="page-header">
+        <h2 class="page-title">Shift Trades</h2>
+        <button class="btn btn-primary" onclick="openTradeModal()">
+          <i class="bi bi-plus-lg"></i> Request Trade
+        </button>
+      </div>
+      <div id="trades-container"></div>
+    </div>
+
+    <div id="page-overtime" class="page" style="display:none">
+      <div class="page-header">
+        <h2 class="page-title">Overtime</h2>
+        <button class="btn btn-primary" id="btn-create-ot" onclick="openOTModal()" style="display:none">
+          <i class="bi bi-plus-lg"></i> Create OT Slot
+        </button>
+      </div>
+      <div id="overtime-container"></div>
+    </div>
+
+    <div id="page-events" class="page" style="display:none">
+      <div class="page-header">
+        <h2 class="page-title">Events &amp; Special Assignments</h2>
+        <button class="btn btn-primary" id="btn-add-event-page" onclick="openEventModal()" style="display:none">
+          <i class="bi bi-plus-lg"></i> Add Event
+        </button>
+      </div>
+      <div id="events-container"></div>
+    </div>
+
+    <div id="page-notifications" class="page" style="display:none">
+      <div class="page-header">
+        <h2 class="page-title">Notifications</h2>
+        <button class="btn btn-outline-secondary btn-sm" onclick="markAllRead()">Mark all read</button>
+      </div>
+      <div id="notifications-container"></div>
+    </div>
+
+    <div id="page-admin" class="page" style="display:none">
+      <div class="page-header">
+        <h2 class="page-title">Administration</h2>
+      </div>
+      <div id="admin-container"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══════════════ MODALS ══════════════════ -->
+
+<!-- Vacation Modal -->
+<div class="modal fade" id="vacationModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-calendar-x me-2"></i>Mark Vacation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="vac-employee-id">
+        <div class="mb-3">
+          <label class="form-label">Employee</label>
+          <input type="text" id="vac-employee-name" class="form-control" readonly>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col">
+            <label class="form-label">Start Date</label>
+            <input type="date" id="vac-start" class="form-control">
+          </div>
+          <div class="col">
+            <label class="form-label">End Date</label>
+            <input type="date" id="vac-end" class="form-control">
+          </div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="vac-create-ot" checked>
+          <label class="form-check-label" for="vac-create-ot">
+            Auto-create OT slot(s) for covered shifts
+          </label>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Notes</label>
+          <textarea id="vac-notes" class="form-control" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="submitVacation()">Save Vacation</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Trade Modal -->
+<div class="modal fade" id="tradeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Request Shift Trade</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Trade With (Employee)</label>
+          <select id="trade-target" class="form-select">
+            <option value="">Select employee...</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Date You Want Off</label>
+          <input type="date" id="trade-date" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Date You Will Work in Return <span class="text-muted">(optional)</span></label>
+          <input type="date" id="trade-return-date" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Notes</label>
+          <textarea id="trade-notes" class="form-control" rows="2" placeholder="Add any additional details..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="submitTrade()">Submit Request</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OT Modal -->
+<div class="modal fade" id="otModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-clock me-2"></i>Create Overtime Slot</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Date</label>
+          <input type="date" id="ot-date" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Apparatus</label>
+          <select id="ot-apparatus" class="form-select">
+            <option value="">Any / TBD</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Position</label>
+          <input type="text" id="ot-position" class="form-control" placeholder="e.g. Firefighter, Engineer, Captain">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Reason</label>
+          <input type="text" id="ot-reason" class="form-control" placeholder="e.g. Vacation coverage, Injury...">
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="ot-blast" checked>
+          <label class="form-check-label" for="ot-blast">
+            Send blast notification to all employees (email + SMS + in-app)
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-warning" onclick="submitOTSlot()">
+          <i class="bi bi-send me-1"></i> Create &amp; Blast
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Event Modal -->
+<div class="modal fade" id="eventModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="event-modal-title"><i class="bi bi-calendar-event me-2"></i>Add Event</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="event-id">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Event Title *</label>
+            <input type="text" id="event-title" class="form-control" placeholder="e.g. Wildland Deployment, PR Event">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Type</label>
+            <select id="event-type" class="form-select">
+              <option value="pr">PR / Public Relations</option>
+              <option value="wildland">Wildland Deployment</option>
+              <option value="training">Training</option>
+              <option value="mutual_aid">Mutual Aid</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Date *</label>
+            <input type="date" id="event-date" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Start Time</label>
+            <input type="time" id="event-start" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">End Time</label>
+            <input type="time" id="event-end" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Apparatus / Truck</label>
+            <select id="event-apparatus" class="form-select">
+              <option value="">None / TBD</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Location</label>
+            <input type="text" id="event-location" class="form-control" placeholder="Location">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Assigned Employees</label>
+            <div id="event-employee-picker" class="employee-picker"></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Description / Notes</label>
+            <textarea id="event-description" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger me-auto" id="event-delete-btn" onclick="deleteEvent()" style="display:none">
+          <i class="bi bi-trash"></i> Delete
+        </button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="submitEvent()">Save Event</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Employee Edit Modal -->
+<div class="modal fade" id="employeeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="emp-modal-title">Employee</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="emp-id">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label">Full Name *</label>
+            <input type="text" id="emp-name" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Rank</label>
+            <input type="text" id="emp-rank" class="form-control" placeholder="FF, Capt, Engr...">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Shift</label>
+            <select id="emp-shift" class="form-select">
+              <option value="">None</option>
+              <option value="A">A Shift</option>
+              <option value="B">B Shift</option>
+              <option value="C">C Shift</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Role</label>
+            <select id="emp-role" class="form-select">
+              <option value="employee">Employee</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Active</label>
+            <select id="emp-active" class="form-select">
+              <option value="1">Active</option>
+              <option value="0">Inactive</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Email</label>
+            <input type="email" id="emp-email" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phone</label>
+            <input type="tel" id="emp-phone" class="form-control" placeholder="(555) 555-5555">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Carrier <small class="text-muted">(for SMS)</small></label>
+            <select id="emp-carrier" class="form-select">
+              <option value="">None</option>
+              <option value="att">AT&amp;T</option>
+              <option value="tmobile">T-Mobile</option>
+              <option value="verizon">Verizon</option>
+              <option value="sprint">Sprint</option>
+              <option value="metro">Metro PCS</option>
+              <option value="boost">Boost Mobile</option>
+              <option value="cricket">Cricket</option>
+              <option value="google">Google Fi</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Certifications</label>
+            <input type="text" id="emp-certs" class="form-control" placeholder="Paramedic, HazMat, ...">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger me-auto" id="emp-delete-btn" onclick="deleteEmployee()" style="display:none">
+          Deactivate
+        </button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEmployee()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Apparatus Edit Modal -->
+<div class="modal fade" id="apparatusModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ap-modal-title">Apparatus</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ap-id">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Name / Unit *</label>
+            <input type="text" id="ap-name" class="form-control" placeholder="Engine 1, Truck 3...">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Station</label>
+            <input type="text" id="ap-station" class="form-control" placeholder="Station 1">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Type</label>
+            <input type="text" id="ap-type" class="form-control" placeholder="Engine, Truck, Rescue...">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Min Staffing</label>
+            <input type="number" id="ap-min-staff" class="form-control" value="2" min="1">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Notes</label>
+            <textarea id="ap-notes" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="saveApparatus()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Announcement Modal -->
+<div class="modal fade" id="announcementModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Post Announcement</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Title</label>
+          <input type="text" id="ann-title" class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Message</label>
+          <textarea id="ann-body" class="form-control" rows="4"></textarea>
+        </div>
+        <div class="row g-2">
+          <div class="col">
+            <label class="form-label">Expires</label>
+            <input type="date" id="ann-expires" class="form-control">
+          </div>
+          <div class="col d-flex align-items-end">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="ann-pinned">
+              <label class="form-check-label" for="ann-pinned">Pin to top</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="submitAnnouncement()">Post</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:9999"></div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/calendar.js"></script>
+<script src="/js/roster.js"></script>
+<script src="/js/trades.js"></script>
+<script src="/js/overtime.js"></script>
+<script src="/js/events.js"></script>
+<script src="/js/admin.js"></script>
+
+</body>
+</html>
